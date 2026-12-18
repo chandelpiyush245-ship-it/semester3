@@ -1,113 +1,183 @@
-﻿import express from 'express';
+
+import express from "express";
 
 const app = express();
-const PORT = 4000;
+const PORT = 5000;
 
-app.use(express.json());
-
-let vehicles = [
-  { id: 1, vehicleName: 'Hyundai Creta', vehicleNumber: 'HR26AB1234', type: 'SUV', price: 1500000 },
-  { id: 2, vehicleName: 'Honda City', vehicleNumber: 'DL3CAB4321', type: 'Sedan', price: 1200000 },
-  { id: 3, vehicleName: 'Tata Nexon', vehicleNumber: 'UP16CD5678', type: 'SUV', price: 1100000 }
+let employees = [
+    { id: 1, name: "Anil Kumar", department: "HR", designation: "Manager", salary: 55000, leavesLeft: 12 },
+    { id: 2, name: "Pooja Sharma", department: "IT", designation: "Developer", salary: 60000, leavesLeft: 8 },
+    { id: 3, name: "Rahul Verma", department: "IT", designation: "Tester", salary: 45000, leavesLeft: 0 },
+    { id: 4, name: "Sneha Nair", department: "Finance", designation: "Accountant", salary: 48000, leavesLeft: 5 },
+    { id: 5, name: "Karan Malhotra", department: "HR", designation: "Executive", salary: 35000, leavesLeft: 10 }
 ];
 
-const isBlank = (value) => value === undefined || value === null || value === '';
-
-// Returns an error message string, or null if the data is valid
-const validateVehicle = (data, requireId) => {
-  const fields = requireId
-    ? ['id', 'vehicleName', 'vehicleNumber', 'type', 'price']
-    : ['vehicleName', 'vehicleNumber', 'type', 'price'];
-
-  const missing = fields.filter((field) => isBlank(data[field]));
-  if (missing.length > 0) {
-    return `Missing required fields: ${missing.join(', ')}`;
-  }
-  if (typeof data.price !== 'number' || !(data.price > 0)) {
-    return 'Price must be a positive number';
-  }
-  return null;
-};
-
-// GET all vehicles
-app.get('/vehicles', (req, res) => {
-  res.json(vehicles);
+// Logging middleware
+app.use((req, res, next) => {
+    console.log(req.method, req.url);
+    next();
 });
 
-// GET vehicle by ID
-app.get('/vehicles/:id', (req, res) => {
-  const vehicle = vehicles.find((v) => v.id === Number(req.params.id));
-  if (!vehicle) {
-    return res.status(404).json({ error: 'Vehicle not found' });
-  }
-  res.json(vehicle);
+// JSON middleware
+app.use(express.json());
+
+// Q1: Home page
+app.get("/", (req, res) => {
+    res.status(200).send(`
+        <h1>Welcome to ABC Company</h1>
+        <p>Employee Directory Application</p>
+    `);
 });
 
-// POST add a new vehicle
-app.post('/vehicles', (req, res) => {
-  const data = req.body || {};
-  const error = validateVehicle(data, true);
-  if (error) {
-    return res.status(400).json({ error });
-  }
-  if (vehicles.some((v) => v.id === data.id)) {
-    return res.status(400).json({ error: 'Vehicle with this id already exists' });
-  }
-
-  const vehicle = {
-    id: data.id,
-    vehicleName: data.vehicleName,
-    vehicleNumber: data.vehicleNumber,
-    type: data.type,
-    price: data.price
-  };
-  vehicles.push(vehicle);
-  res.status(201).json({ message: 'Vehicle added successfully', vehicle });
+// Q1: Contact page
+app.get("/contact", (req, res) => {
+    res.status(200).send(`
+        <h1>Contact ABC Company</h1>
+        <p>Office Address: Ghaziabad, Uttar Pradesh</p>
+        <p>Working Hours: Monday to Friday, 9 AM - 5 PM</p>
+    `);
 });
 
-// PUT update a vehicle
-app.put('/vehicles/:id', (req, res) => {
-  const vehicle = vehicles.find((v) => v.id === Number(req.params.id));
-  if (!vehicle) {
-    return res.status(404).json({ error: 'Vehicle not found' });
-  }
+// Q2: Get all employees / filter department
+app.get("/employees", (req, res) => {
+    let result = employees;
 
-  const data = req.body || {};
-  const error = validateVehicle(data, false);
-  if (error) {
-    return res.status(400).json({ error });
-  }
+    if (req.query.department) {
+        result = employees.filter(
+            e => e.department.toLowerCase() ===
+                 req.query.department.toLowerCase()
+        );
+    }
 
-  vehicle.vehicleName = data.vehicleName;
-  vehicle.vehicleNumber = data.vehicleNumber;
-  vehicle.type = data.type;
-  vehicle.price = data.price;
-  res.json({ message: 'Vehicle updated successfully', vehicle });
+    res.status(200).json(result);
 });
 
-// DELETE a vehicle
-app.delete('/vehicles/:id', (req, res) => {
-  const index = vehicles.findIndex((v) => v.id === Number(req.params.id));
-  if (index === -1) {
-    return res.status(404).json({ error: 'Vehicle not found' });
-  }
-  const [deleted] = vehicles.splice(index, 1);
-  res.json({ message: 'Vehicle deleted successfully', vehicle: deleted });
+// Q2: Get employee by ID
+app.get("/employees/:id", (req, res) => {
+    const employee = employees.find(
+        e => e.id === Number(req.params.id)
+    );
+
+    if (!employee) {
+        return res.status(404).json({
+            message: "Employee not found"
+        });
+    }
+
+    res.status(200).json(employee);
 });
 
-// Invalid routes
-app.use((req, res) => {
-  res.status(404).json({ error: 'Route not found' });
+// Q3: Add employee
+app.post("/employees", (req, res) => {
+    const { id, name, department, designation, salary, leavesLeft } = req.body;
+
+    if (
+        id === undefined || !name || !department ||
+        !designation || salary === undefined ||
+        leavesLeft === undefined
+    ) {
+        return res.status(400).json({
+            message: "All fields are required"
+        });
+    }
+
+    if (
+        !Number.isInteger(Number(id)) || Number(id) <= 0 ||
+        typeof salary !== "number" || salary <= 0 ||
+        !Number.isInteger(leavesLeft) || leavesLeft < 0
+    ) {
+        return res.status(400).json({
+            message: "Invalid employee details"
+        });
+    }
+
+    if (employees.some(e => e.id === Number(id))) {
+        return res.status(409).json({
+            message: "Employee ID already exists"
+        });
+    }
+
+    const employee = {
+        id: Number(id),
+        name,
+        department,
+        designation,
+        salary,
+        leavesLeft
+    };
+
+    employees.push(employee);
+
+    res.status(201).json({
+        message: "Employee added successfully",
+        employee
+    });
 });
 
-// Invalid JSON body and other errors
+// Q3: Update employee
+app.put("/employees/:id", (req, res) => {
+    const id = Number(req.params.id);
+    const employee = employees.find(e => e.id === id);
+
+    if (!employee) {
+        return res.status(404).json({
+            message: "Employee not found"
+        });
+    }
+
+    const { id: ignoredId, ...updates } = req.body;
+
+    Object.assign(employee, updates);
+    employee.id = id;
+
+    res.status(200).json({
+        message: "Employee updated successfully",
+        employee
+    });
+});
+
+// Q3: Delete employee
+app.delete("/employees/:id", (req, res) => {
+    const index = employees.findIndex(
+        e => e.id === Number(req.params.id)
+    );
+
+    if (index === -1) {
+        return res.status(404).json({
+            message: "Employee not found"
+        });
+    }
+
+    const deleted = employees.splice(index, 1)[0];
+
+    res.status(200).json({
+        message: "Employee deleted successfully",
+        deleted
+    });
+});
+
+// Invalid JSON and other errors
 app.use((err, req, res, next) => {
-  if (err.type === 'entity.parse.failed') {
-    return res.status(400).json({ error: 'Invalid JSON' });
-  }
-  res.status(500).json({ error: 'Internal Server Error' });
+    if (err instanceof SyntaxError && err.status === 400 && "body" in err) {
+        return res.status(400).json({
+            message: "Invalid JSON"
+        });
+    }
+
+    console.error(err);
+    res.status(500).json({
+        message: "Internal server error"
+    });
 });
 
+// Unknown routes
+app.use((req, res) => {
+    res.status(404).json({
+        message: "Route not found"
+    });
+});
+
+// Start server
 app.listen(PORT, () => {
-  console.log(`Express Server running at http://localhost:${PORT}`);
+    console.log(`Express Server running at http://localhost:${PORT}`);
 });
